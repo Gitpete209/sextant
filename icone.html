@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Icônes Sextant</title>
+<style>
+  body{margin:0;background:#0a0c10;color:#e6e9ef;font:15px/1.5 system-ui,sans-serif;
+       display:flex;flex-direction:column;align-items:center;padding:24px;gap:14px}
+  h1{font:700 13px/1 ui-monospace,Menlo,monospace;letter-spacing:.3em;color:#ffb020;margin:0}
+  canvas{width:220px;height:220px;border-radius:28px;border:1px solid #1c232d}
+  button{background:#ffb020;color:#0a0c10;border:0;border-radius:11px;padding:12px 20px;
+         font:700 14px/1 system-ui;cursor:pointer}
+  button.alt{background:#12161d;color:#a8b3c4;border:1px solid #1f2630}
+  .btns{display:flex;gap:10px}
+  p{color:#6d7787;font-size:12px;text-align:center;max-width:340px;margin:0}
+</style>
+</head>
+<body>
+<h1>SEXTANT</h1>
+<canvas id="cv"></canvas>
+<div class="btns">
+  <button id="b512">icon-512.png</button>
+  <button id="b192" class="alt">icon-192.png</button>
+</div>
+<p>Enregistre les deux images dans le dossier de l'application, à côté de index.html.</p>
+
+<script>
+function draw(size){
+  var c = document.getElementById('cv');
+  c.width = size; c.height = size;
+  var g = c.getContext('2d'), u = size / 512;
+
+  var bg = g.createRadialGradient(256*u, 150*u, 20*u, 256*u, 256*u, 340*u);
+  bg.addColorStop(0, '#18222f');
+  bg.addColorStop(1, '#0a0c10');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, size, size);
+
+  /* graduation extérieure : 24 tirets */
+  g.strokeStyle = '#3a4553';
+  g.lineWidth = 9*u;
+  g.beginPath();
+  g.arc(256*u, 256*u, 186*u, 0, 6.2832);
+  if(g.setLineDash){ g.setLineDash([6*u, 42.75*u]); }
+  g.stroke();
+  if(g.setLineDash){ g.setLineDash([]); }
+  g.lineCap = 'butt';
+
+  g.strokeStyle = '#2a3441'; g.lineWidth = 6*u;
+  g.beginPath(); g.arc(256*u, 256*u, 168*u, 0, 6.2832); g.stroke();
+
+  g.strokeStyle = '#151d28'; g.lineWidth = 3*u;
+  g.beginPath(); g.arc(256*u, 256*u, 100*u, 0, 6.2832); g.stroke();
+
+  /* réticule */
+  g.strokeStyle = '#243040'; g.lineWidth = 3*u;
+  g.beginPath();
+  g.moveTo(88*u, 256*u); g.lineTo(424*u, 256*u);
+  g.moveTo(256*u, 88*u); g.lineTo(256*u, 424*u);
+  g.stroke();
+
+  /* soleil */
+  var sx = 330*u, sy = 160*u;
+  var gl = g.createRadialGradient(sx, sy, 0, sx, sy, 62*u);
+  gl.addColorStop(0, 'rgba(255,190,60,.55)');
+  gl.addColorStop(1, 'rgba(255,190,60,0)');
+  g.fillStyle = gl;
+  g.beginPath(); g.arc(sx, sy, 62*u, 0, 6.2832); g.fill();
+
+  g.fillStyle = '#ffd166';
+  g.beginPath(); g.arc(sx, sy, 22*u, 0, 6.2832); g.fill();
+}
+
+function save(name, size){
+  draw(size);
+  var a = document.createElement('a');
+  a.href = document.getElementById('cv').toDataURL('image/png');
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ draw(512); }, 200);
+}
+
+document.getElementById('b512').addEventListener('click', function(){ save('icon-512.png', 512); });
+document.getElementById('b192').addEventListener('click', function(){ save('icon-192.png', 192); });
+
+draw(512);
+</script>
+</body>
+</html>

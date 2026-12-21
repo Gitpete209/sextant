@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0c10">
+<meta name="description" content="Soleil, lune, niveau, boussole et sonomètre calculés sur l'appareil, sans réseau.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Sextant — instruments hors-ligne</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  min-height:100dvh;color:#e6e9ef;
+  background:radial-gradient(130% 70% at 50% -20%,#18222f 0%,#0a0c10 55%) fixed,#0a0c10;
+  font:15px/1.5 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;
+}
+.wrap{max-width:460px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(30px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.brand{font:700 13px/1 ui-monospace,Menlo,monospace;letter-spacing:.3em;color:#ffb020}
+.loc{flex:1;text-align:right;font:12px/1 ui-monospace,Menlo,monospace;color:#8b95a5}
+.mini{background:#12161d;border:1px solid #1f2630;color:#a8b3c4;border-radius:9px;
+  padding:7px 10px;font:600 12px/1 system-ui;letter-spacing:.02em}
+.mini:active{background:#1a212c}
+.cfg{display:none;background:#0e1218;border:1px solid #1b222c;border-radius:14px;padding:12px;margin-bottom:12px}
+.cfg.on{display:block}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.cfg label{display:block;font:600 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.14em;
+  text-transform:uppercase;color:#7d8798}
+.cfg input{width:100%;margin-top:6px;background:#0a0d12;border:1px solid #202832;border-radius:9px;
+  color:#e6e9ef;padding:9px 10px;font:15px/1 ui-monospace,Menlo,monospace}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;background:#12161d;border:1px solid #1f2630;color:#8b95a5;
+  padding:9px 14px;border-radius:999px;font:600 12.5px/1 system-ui}
+nav button.on{background:#ffb020;border-color:#ffb020;color:#0a0c10}
+.tab{display:none}
+.tab.on{display:block}
+.card{background:linear-gradient(180deg,#111620,#0c0f14);border:1px solid #1c232d;
+  border-radius:16px;padding:14px;margin-bottom:10px}
+.lbl{font:600 10px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.15em;text-transform:uppercase;color:#7d8798}
+.big{font:600 38px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-1.5px;color:#fff;margin-top:7px}
+.unit{font-size:11px;color:#7d8798;margin-top:5px}
+.v{font:600 15px/1.3 ui-monospace,Menlo,monospace;color:#dfe4ec;margin-top:4px}
+.row{display:flex;gap:16px}
+.row>div{flex:1;min-width:0}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+canvas{display:block;width:100%}
+#moonCv{width:186px;margin:0 auto}
+#lvlCv,#cmpCv{width:250px;margin:0 auto}
+.center{text-align:center}
+.sep{height:1px;background:#1a212b;margin:12px 0}
+.bar{height:10px;background:#161c25;border-radius:6px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;border-radius:6px;
+  background:linear-gradient(90deg,#4dd0e1,#ffb020,#ff5a6e);transition:width .09s linear}
+pre{white-space:pre-wrap;word-break:break-word;font:13px/1.65 ui-monospace,Menlo,monospace;
+  color:#cfd6e2;margin:0 0 12px;background:#0a0d12;border:1px solid #1a212b;border-radius:12px;padding:12px}
+.note{font-size:11.5px;color:#6d7787;line-height:1.55}
+.btns{display:flex;gap:8px}
+.btns button{flex:1;background:#ffb020;border:none;color:#0a0c10;border-radius:11px;
+  padding:12px;font:700 13px/1 system-ui}
+.btns button.alt{background:#12161d;color:#a8b3c4;border:1px solid #1f2630}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+  background:#ffb020;color:#0a0c10;padding:10px 18px;border-radius:999px;font:700 13px/1 system-ui;
+  opacity:0;pointer-events:none;transition:all .22s ease;z-index:9}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">SEXTANT</div>
+    <div class="loc" id="locLine">—</div>
+    <button class="mini" id="geoBtn">GPS</button>
+    <button class="mini" id="cfgBtn">⚙</button>
+  </header>
+
+  <div class="cfg" id="cfg">
+    <div class="g2">
+      <label>Latitude<input id="inLat" type="number" step="0.0001" inputmode="decimal"></label>
+      <label>Longitude<input id="inLon" type="number" step="0.0001" inputmode="decimal"></label>
+    </div>
+    <button class="mini" id="applyBtn">Appliquer</button>
+    <span class="note">Saisies à la main : aucun service de localisation n'est sollicité.</span>
+  </div>
+
+  <nav>
+    <button data-t="soleil" class="on">Soleil</button>
+    <button data-t="lune">Lune</button>
+    <button data-t="niveau">Niveau</button>
+    <button data-t="boussole">Boussole</button>
+    <button data-t="son">Son</button>
+    <button data-t="fiche">Fiche</button>
+  </nav>
+
+  <!-- SOLEIL -->
+  <section class="tab on" data-t="soleil">
+    <div class="card">
+      <div class="row">
+        <div><div class="lbl">Élévation</div><div class="big" id="sEl">—</div><div class="unit">degrés</div></div>
+        <div><div class="lbl">Azimut</div><div class="big" id="sAz">—</div><div class="unit">° depuis le Nord</div></div>
+      </div>
+    </div>
+    <div class="card"><canvas id="sunCv"></canvas></div>
+    <div class="card g3">
+      <div><div class="lbl">Lever</div><div class="v" id="sRise">—</div></div>
+      <div><div class="lbl">Midi solaire</div><div class="v" id="sNoon">—</div></div>
+      <div><div class="lbl">Coucher</div><div class="v" id="sSet">—</div></div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div><div class="lbl">Durée du jour</div><div class="v" id="sDay">—</div></div>
+        <div><div class="lbl">Azimut coucher</div><div class="v" id="sSetAz">—</div></div>
+      </div>
+      <div class="sep"></div>
+      <div class="lbl">Ombre portée — hauteur de l'objet (m)</div>
+      <div class="row" style="align-items:flex-end;margin-top:6px">
+        <div style="flex:0 0 90px">
+          <input id="hgt" type="number" step="0.1" value="1.8" inputmode="decimal"
+            style="width:100%;background:#0a0d12;border:1px solid #202832;border-radius:9px;color:#e6e9ef;padding:9px 10px;font:15px/1 ui-monospace,Menlo,monospace">
+        </div>
+        <div style="flex:1;text-align:right"><span class="v" id="sShadow">—</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LUNE -->
+  <section class="tab" data-t="lune">
+    <div class="card center">
+      <canvas id="moonCv"></canvas>
+      <div class="big" id="mPhase" style="font-size:26px;margin-top:14px">—</div>
+      <div class="unit" id="mIllum">—</div>
+      <div class="sep"></div>
+      <div class="row">
+        <div><div class="lbl">Âge</div><div class="v" id="mAge">—</div></div>
+        <div><div class="lbl">Prochaine pleine lune</div><div class="v" id="mFull">—</div></div>
+      </div>
+    </div>
+    <div class="card"><div class="note">Phase calculée à partir d'une lunaison moyenne de 29,5306 jours, écart type de quelques heures sur la date réelle d'une pleine lune. Illumination exacte à ~1 % près.</div></div>
+  </section>
+
+  <!-- NIVEAU -->
+  <section class="tab" data-t="niveau">
+    <div class="card center">
+      <canvas id="lvlCv"></canvas>
+      <div class="big" id="lvlDeg">—</div>
+      <div class="unit">° d'inclinaison</div>
+      <div class="row" style="margin-top:14px">
+        <div><div class="lbl">X</div><div class="v" id="lvlX">—</div></div>
+        <div><div class="lbl">Y</div><div class="v" id="lvlY">—</div></div>
+      </div>
+      <div class="sep"></div>
+      <div class="btns"><button class="alt" id="lvlZero">Mettre à zéro</button></div>
+      <div class="note" style="margin-top:10px">Posez le téléphone bien à plat, appuyez sur « Mettre à zéro » puis calez-le sur la surface à contrôler.</div>
+    </div>
+  </section>
+
+  <!-- BOUSSOLE -->
+  <section class="tab" data-t="boussole">
+    <div class="card center">
+      <canvas id="cmpCv"></canvas>
+      <div class="big" id="cmpDeg">—</div>
+      <div class="unit" id="cmpCard">—</div>
+      <div class="note" style="margin-top:12px">Le repère orange indique la direction du soleil. Faites des 8 avec le téléphone pour recalibrer si le cap dérive.</div>
+    </div>
+  </section>
+
+  <!-- SON -->
+  <section class="tab" data-t="son">
+    <div class="card center">
+      <div class="big" id="dbVal">—</div>
+      <div class="unit">dB — indication non calibrée</div>
+      <div class="bar"><i id="dbBar"></i></div>
+      <div class="row" style="margin-top:14px">
+        <div><div class="lbl">Min</div><div class="v" id="dbMin">—</div></div>
+        <div><div class="lbl">Max</div><div class="v" id="dbMax">—</div></div>
+        <div><div class="lbl">Leq</div><div class="v" id="dbAvg">—</div></div>
+      </div>
+      <div class="sep"></div>
+      <div class="btns"><button id="micBtn">Démarrer le micro</button></div>
+      <div class="note" style="margin-top:10px" id="dbNote">Le micro ne fonctionne que si la page est servie en https:// ou depuis localhost. Aucun enregistrement, aucun envoi.</div>
+    </div>
+  </section>
+
+  <!-- FICHE -->
+  <section class="tab" data-t="fiche">
+    <div class="card">
+      <div class="lbl">Relevé du moment</div>
+      <pre id="fichTxt" style="margin-top:10px">—</pre>
+      <div class="btns">
+        <button id="shareBtn">Partager</button>
+        <button class="alt" id="copyBtn">Copier</button>
+      </div>
+    </div>
+    <div class="card"><div class="note">
+      Sextant tient dans un seul fichier HTML. Aucune requête réseau, aucun compte, aucun service tiers.
+      Les éphémérides sont calculées sur place (algorithme NOAA simplifié) : lever et coucher précis à la minute près.
+      Une fois déposé en https:// puis installé, il s'ouvre en plein écran et ne redemande jamais le réseau.
+    </div></div>
+  </section>
+
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------------- utils ---------------- */
+var D = Math.PI/180;
+function rad(d){ return d*D; }
+function deg(r){ return r/D; }
+function norm(x,m){ return ((x % m) + m) % m; }
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function fmt(v,n){ if(n===undefined) n=1; return v.toLocaleString('fr-FR',{minimumFractionDigits:n,maximumFractionDigits:n}); }
+function pad2(n){ n=Math.floor(n); return n<10 ? '0'+n : ''+n; }
+function hhmm(ms){ var d=new Date(ms); return pad2(d.getHours())+':'+pad2(d.getMinutes()); }
+function $(s){ return document.querySelector(s); }
+
+function fitCanvas(cv, cssH){
+  var cssW = cv.clientWidth || 320;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  var W = Math.round(cssW*dpr), H = Math.round(cssH*dpr);
+  if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  cv.style.height = cssH + 'px';
+  var g = cv.getContext('2d');
+  g.setTransform(dpr,0,0,dpr,0,0);
+  return { g:g, w:cssW, h:cssH };
+}
+
+/* ---------------- état ---------------- */
+var state = { lat:48.8566, lon:2.3522, place:'Paris', heading:null, beta:0, gamma:0 };
+try{
+  var raw = localStorage.getItem('sextant.loc');
+  if(raw){ var o = JSON.parse(raw); if(o && isFinite(o.lat) && isFinite(o.lon)){ state.lat=o.lat; state.lon=o.lon; state.place=o.place||'manuel'; } }
+  var rawz = localStorage.getItem('sextant.zero');
+  if(rawz){ var z = JSON.parse(rawz); if(z){ state.zBeta = z.b||0; state.zGamma = z.g||0; } }
+}catch(e){}
+state.zBeta = state.zBeta || 0;
+state.zGamma = state.zGamma || 0;
+
+function saveLoc(){
+  try{ localStorage.setItem('sextant.loc', JSON.stringify({lat:state.lat, lon:state.lon, place:state.place})); }catch(e){}
+}
+
+/* ---------------- astronomie solaire (NOAA simplifié) ---------------- */
+function sunAt(ms, lat, lon){
+  var jd = ms/86400000 + 2440587.5;
+  var T = (jd - 2451545)/36525;
+  var L0 = norm(280.46646 + T*(36000.76983 + T*0.0003032), 360);
+  var M  = 357.52911 + T*(35999.05029 - 0.0001537*T);
+  var e  = 0.016708634 - T*(0.000042037 + 0.0000001267*T);
+  var C  = Math.sin(rad(M))*(1.914602 - T*(0.004817 + 0.000014*T))
+         + Math.sin(rad(2*M))*(0.019993 - 0.000101*T)
+         + Math.sin(rad(3*M))*0.000289;
+  var om = 125.04 - 1934.136*T;
+  var lam = (L0 + C) - 0.00569 - 0.00478*Math.sin(rad(om));
+  var e0 = 23 + (26 + (21.448 - T*(46.815 + T*(0.00059 - T*0.001813)))/60)/60;
+  var eps = e0 + 0.00256*Math.cos(rad(om));
+  var decl = deg(Math.asin(Math.sin(rad(eps))*Math.sin(rad(lam))));
+  var y = Math.pow(Math.tan(rad(eps/2)),2);
+  var eqT = 4*deg(
+      y*Math.sin(2*rad(L0)) - 2*e*Math.sin(rad(M))
+    + 4*e*y*Math.sin(rad(M))*Math.cos(2*rad(L0))
+    - 0.5*y*y*Math.sin(4*rad(L0)) - 1.25*e*e*Math.sin(2*rad(M))
+  );
+  var utcH = (ms % 86400000)/3600000;
+  var st = utcH + eqT/60 + lon/15;
+  var H = 15*(st - 12);
+  var sinEl = Math.sin(rad(lat))*Math.sin(rad(decl)) + Math.cos(rad(lat))*Math.cos(rad(decl))*Math.cos(rad(H));
+  var el = deg(Math.asin(clamp(sinEl,-1,1)));
+  var az;
+  var den = Math.cos(rad(el))*Math.cos(rad(lat));
+  if(Math.abs(den) < 1e-9) az = 180;
+  else{
+    var c = (Math.sin(rad(decl)) - Math.sin(rad(el))*Math.sin(rad(lat)))/den;
+    az = deg(Math.acos(clamp(c,-1,1)));
+    if(H > 0) az = 360 - az;
+  }
+  return { el:el, az:az, decl:decl, eqT:eqT };
+}
+
+function sunDay(y, m, d, lat, lon){
+  var noon = Date.UTC(y, m, d, 12);
+  var s = sunAt(noon, lat, lon);
+  var cosH0 = (Math.sin(rad(-0.833)) - Math.sin(rad(lat))*Math.sin(rad(s.decl)))
+            / (Math.cos(rad(lat))*Math.cos(rad(s.decl)));
+  var base = Date.UTC(y, m, d, 0, 0, 0);
+  if(cosH0 >= 1) return { polar:'night', decl:s.decl, base:base };
+  if(cosH0 <= -1) return { polar:'day', decl:s.decl, base:base };
+  var H0 = deg(Math.acos(cosH0));
+  var riseMin = 720 - 4*(lon + H0) - s.eqT;
+  var setMin  = 720 - 4*(lon - H0) - s.eqT;
+  var noonMin = 720 - 4*lon - s.eqT;
+  return {
+    rise: base + riseMin*60000,
+    set:  base + setMin*60000,
+    noon: base + noonMin*60000,
+    len:  (setMin - riseMin)*60000,
+    decl: s.decl,
+    setAz: 360 - deg(Math.acos(clamp(Math.sin(rad(s.decl))/Math.cos(rad(lat)),-1,1)))
+  };
+}
+
+/* ---------------- lune ---------------- */
+var SYN = 29.530588853;
+function moonPhase(ms){
+  var ref = Date.UTC(2000,0,6,18,14);
+  var age = norm((ms - ref)/86400000, SYN);
+  var p = age/SYN;
+  return { age:age, p:p, theta:2*Math.PI*p, illum:(1-Math.cos(2*Math.PI*p))/2 };
+}
+function phaseName(p){
+  if(p < 0.02 || p > 0.98) return 'Nouvelle lune';
+  if(p < 0.23) return 'Premier croissant';
+  if(p < 0.27) return 'Premier quartier';
+  if(p < 0.48) return 'Gibbeuse croissante';
+  if(p < 0.52) return 'Pleine lune';
+  if(p < 0.73) return 'Gibbeuse décroissante';
+  if(p < 0.77) return 'Dernier quartier';
+  return 'Dernier croissant';
+}
+
+/* ---------------- rendu : soleil ---------------- */
+function drawSun(now){
+  var cv = $('#sunCv');
+  var cssW = cv.clientWidth || 320;
+  var cssH = Math.min(cssW, 330);
+  var f = fitCanvas(cv, cssH), g = f.g, w = f.w, h = f.h;
+  g.clearRect(0,0,w,h);
+  var cx = w/2, cy = h/2, R = Math.min(w,h)/2 - 30;
+
+  g.strokeStyle = '#1f2a38'; g.lineWidth = 1;
+  g.beginPath(); g.arc(cx,cy,R,0,6.3); g.stroke();
+  g.setLineDash([3,5]);
+  g.beginPath(); g.arc(cx,cy,R*0.5,0,6.3); g.stroke();
+  g.beginPath(); g.arc(cx,cy,R*0.22,0,6.3); g.stroke();
+  g.setLineDash([]);
+  g.strokeStyle = '#161e29';
+  g.beginPath();
+  g.moveTo(cx-R,cy); g.lineTo(cx+R,cy);
+  g.moveTo(cx,cy-R); g.lineTo(cx,cy+R);
+  g.stroke();
+
+  g.font = '600 11px ui-monospace,Menlo,monospace';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  var card = [['N',0,'#ffb020'],['E',90,'#7d8798'],['S',180,'#7d8798'],['O',270,'#7d8798']];
+  for(var i=0;i<card.length;i++){
+    var a = rad(card[i][1] - 90);
+    g.fillStyle = card[i][2];
+    g.fillText(card[i][0], cx + Math.cos(a)*(R+15), cy + Math.sin(a)*(R+15));
+  }
+
+  var d0 = new Date(now); d0.setHours(0,0,0,0);
+  var t0 = d0.getTime();
+  var pts = [];
+  for(var k=0;k<=288;k++){
+    var s = sunAt(t0 + k*300000, state.lat, state.lon);
+    if(s.el >= -0.5) pts.push([s.el, s.az]);
+  }
+
+  g.save();
+  g.beginPath(); g.arc(cx,cy,R,0,6.3); g.clip();
+  if(pts.length > 1){
+    g.beginPath();
+    for(var j=0;j<pts.length;j++){
+      var r = (90 - pts[j][0])/90 * R;
+      var ang = rad(pts[j][1] - 90);
+      var x = cx + Math.cos(ang)*r, y = cy + Math.sin(ang)*r;
+      if(j===0) g.moveTo(x,y); else g.lineTo(x,y);
+    }
+    g.strokeStyle = '#ffb020'; g.lineWidth = 2; g.lineJoin = 'round';
+    g.stroke();
+  }
+  g.restore();
+
+  var sn = sunAt(now.getTime(), state.lat, state.lon);
+  if(sn.el > -0.5){
+    var rr = Math.max(0,(90 - sn.el)/90 * R);
+    var aa = rad(sn.az - 90);
+    var sx = cx + Math.cos(aa)*rr, sy = cy + Math.sin(aa)*rr;
+    var grd = g.createRadialGradient(sx,sy,0,sx,sy,24);
+    grd.addColorStop(0,'rgba(255,190,60,.5)');
+    grd.addColorStop(1,'rgba(255,190,60,0)');
+    g.fillStyle = grd;
+    g.beginPath(); g.arc(sx,sy,24,0,6.3); g.fill();
+    g.beginPath(); g.arc(sx,sy,5.5,0,6.3);
+    g.fillStyle = '#ffd166'; g.fill();
+  }
+}
+
+/* ---------------- rendu : lune ---------------- */
+function drawMoon(theta){
+  var cv = $('#moonCv');
+  var S = cv.clientWidth || 186;
+  var f = fitCanvas(cv, S), g = f.g, w = f.w;
+  g.clearRect(0,0,w,S);
+  var R = Math.min(w,S)/2 - 12, cx = w/2, cy = S/2;
+
+  g.beginPath(); g.arc(cx,cy,R,0,6.3);
+  g.fillStyle = '#161b24'; g.fill();
+
+  var p = theta/(2*Math.PI);
+  var sgn = (p < 0.5) ? 1 : -1;
+  var cosT = Math.cos(theta);
+
+  g.save();
+  g.beginPath(); g.arc(cx,cy,R,0,6.3); g.clip();
+  g.fillStyle = '#e9e6da';
+  for(var y=-R; y<=R; y+=1){
+    var xmax = Math.sqrt(Math.max(0, R*R - y*y));
+    if(xmax <= 0) continue;
+    var x0 = sgn*xmax*cosT;
+    var xa = Math.min(x0, sgn*xmax), xb = Math.max(x0, sgn*xmax);
+    if(xb - xa > 0.02) g.fillRect(cx + xa, cy + y, xb - xa, 1);
+  }
+  g.restore();
+
+  g.beginPath(); g.arc(cx,cy,R,0,6.3);
+  g.strokeStyle = '#2a323f'; g.lineWidth = 1; g.stroke();
+}
+
+/* ---------------- rendu : niveau ---------------- */
+function drawLevel(){
+  var cv = $('#lvlCv');
+  var S = cv.clientWidth || 250;
+  var f = fitCanvas(cv, S), g = f.g, w = f.w;
+  g.clearRect(0,0,w,S);
+  var R = Math.min(w,S)/2 - 8, cx = w/2, cy = S/2;
+
+  g.strokeStyle = '#1f2a38'; g.lineWidth = 1;
+  g.beginPath(); g.arc(cx,cy,R,0,6.3); g.stroke();
+  g.beginPath(); g.arc(cx,cy,R*0.5,0,6.3); g.stroke();
+  g.beginPath(); g.arc(cx,cy,R*0.13,0,6.3); g.stroke();
+  g.strokeStyle = '#161e29';
+  g.beginPath();
+  g.moveTo(cx-R,cy); g.lineTo(cx+R,cy);
+  g.moveTo(cx,cy-R); g.lineTo(cx,cy+R);
+  g.stroke();
+
+  var b = (state.beta - state.zBeta), gm = (state.gamma - state.zGamma);
+  var k = R/30;
+  var bx = cx - gm*k, by = cy - b*k;
+  var lim = R - 17;
+  var dx = bx-cx, dy = by-cy, dd = Math.sqrt(dx*dx + dy*dy);
+  if(dd > lim){ bx = cx + dx/dd*lim; by = cy + dy/dd*lim; }
+  var on = (Math.sqrt((bx-cx)*(bx-cx) + (by-cy)*(by-cy)) < R*0.13);
+
+  var grd = g.createRadialGradient(bx-6,by-7,2,bx,by,18);
+  grd.addColorStop(0, on ? '#8dffc0' : '#ffd166');
+  grd.addColorStop(1, on ? '#1c8c58' : '#a8620a');
+  g.beginPath(); g.arc(bx,by,15,0,6.3);
+  g.fillStyle = grd; g.fill();
+  g.strokeStyle = on ? '#8dffc0' : '#4a3410';
+  g.lineWidth = 1.5; g.stroke();
+}
+
+/* ---------------- rendu : boussole ---------------- */
+function drawCompass(heading, sunAz){
+  var cv = $('#cmpCv');
+  var S = cv.clientWidth || 250;
+  var f = fitCanvas(cv, S), g = f.g, w = f.w;
+  g.clearRect(0,0,w,S);
+  var R = Math.min(w,S)/2 - 10, cx = w/2, cy = S/2;
+
+  g.strokeStyle = '#1f2a38'; g.lineWidth = 1;
+  g.beginPath(); g.arc(cx,cy,R,0,6.3); g.stroke();
+  g.beginPath(); g.arc(cx,cy,R*0.72,0,6.3); g.stroke();
+
+  if(heading !== null){
+    for(var a=0;a<360;a+=15){
+      var ang = rad(a - heading);
+      var len = (a%90===0) ? 20 : ((a%45===0) ? 13 : 8);
+      g.beginPath();
+      g.moveTo(cx + Math.sin(ang)*R, cy - Math.cos(ang)*R);
+      g.lineTo(cx + Math.sin(ang)*(R-len), cy - Math.cos(ang)*(R-len));
+      g.strokeStyle = (a%90===0) ? '#cfd6e2' : '#2a3441';
+      g.lineWidth = (a%90===0) ? 2 : 1;
+      g.stroke();
+    }
+    g.font = '700 15px ui-monospace,Menlo,monospace';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    var lab = [['N',0,'#ffb020'],['E',90,'#7d8798'],['S',180,'#7d8798'],['O',270,'#7d8798']];
+    for(var i=0;i<lab.length;i++){
+      var aa = rad(lab[i][1] - heading);
+      g.fillStyle = lab[i][2];
+      g.fillText(lab[i][0], cx + Math.sin(aa)*(R-36), cy - Math.cos(aa)*(R-36));
+    }
+  }
+
+  if(sunAz !== null && sunAz !== undefined){
+    var sa = rad(sunAz - (heading || 0));
+    var px = cx + Math.sin(sa)*(R-18), py = cy - Math.cos(sa)*(R-18);
+    var grd = g.createRadialGradient(px,py,0,px,py,16);
+    grd.addColorStop(0,'rgba(255,176,32,.85)');
+    grd.addColorStop(1,'rgba(255,176,32,0)');
+    g.fillStyle = grd;
+    g.beginPath(); g.arc(px,py,16,0,6.3); g.fill();
+    g.beginPath(); g.arc(px,py,4.5,0,6.3);
+    g.fillStyle = '#ffd166'; g.fill();
+  }
+
+  /* aiguille fixe */
+  g.beginPath();
+  g.moveTo(cx, cy - R + 2);
+  g.lineTo(cx - 7, cy - R + 16);
+  g.lineTo(cx + 7, cy - R + 16);
+  g.closePath();
+  g.fillStyle = '#e6e9ef'; g.fill();
+}
+
+/* ---------------- carte ---------------- */
+function cardName(h){
+  var n = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+  return n[Math.round(norm(h,360)/22.5) % 16];
+}
+
+/* ---------------- boucle principale ---------------- */
+var lastSun = null, lastSunDay = null;
+
+function renderAll(){
+  var now = new Date();
+  var s = sunAt(now.getTime(), state.lat, state.lon);
+  lastSun = s;
+
+  $('#sEl').textContent = fmt(s.el,1) + '°';
+  $('#sAz').textContent = fmt(s.az,0);
+
+  var sd = sunDay(now.getFullYear(), now.getMonth(), now.getDate(), state.lat, state.lon);
+  lastSunDay = sd;
+
+  if(sd.polar === 'night'){
+    $('#sRise').textContent = '—'; $('#sSet').textContent = '—';
+    $('#sNoon').textContent = '—'; $('#sDay').textContent = 'nuit polaire';
+    $('#sSetAz').textContent = '—';
+  } else if(sd.polar === 'day'){
+    $('#sRise').textContent = '—'; $('#sSet').textContent = '—';
+    $('#sNoon').textContent = hhmm(sd.noon); $('#sDay').textContent = 'jour continu';
+    $('#sSetAz').textContent = '—';
+  } else {
+    $('#sRise').textContent = hhmm(sd.rise);
+    $('#sSet').textContent = hhmm(sd.set);
+    $('#sNoon').textContent = hhmm(sd.noon);
+    var mlen = Math.round(sd.len/60000);
+    $('#sDay').textContent = Math.floor(mlen/60) + ' h ' + pad2(mlen%60);
+    $('#sSetAz').textContent = fmt(sd.setAz,0) + '°';
+  }
+
+  var hgt = parseFloat($('#hgt').value);
+  if(!isFinite(hgt) || hgt < 0) hgt = 0;
+  if(s.el > 0.5){
+    var L = hgt / Math.tan(rad(s.el));
+    $('#sShadow').textContent = fmt(L,1) + ' m · cap ' + fmt(norm(s.az+180,360),0) + '°';
+  } else {
+    $('#sShadow').textContent = 'soleil sous l\u2019horizon';
+  }
+
+  drawSun(now);
+
+  /* lune */
+  var mp = moonPhase(now.getTime());
+  drawMoon(mp.theta);
+  $('#mPhase').textContent = phaseName(mp.p);
+  $('#mIllum').textContent = fmt(mp.illum*100,0) + ' % éclairée';
+  $('#mAge').textContent = fmt(mp.age,1) + ' j';
+  var toFull = norm(SYN/2 - mp.age, SYN);
+  $('#mFull').textContent = 'dans ' + Math.round(toFull) + ' j';
+
+  /* boussole */
+  var hd = state.heading;
+  if(hd !== null){
+    $('#cmpDeg').textContent = fmt(hd,0) + '°';
+    $('#cmpCard').textContent = cardName(hd);
+    drawCompass(hd, s.az);
+  } else {
+    $('#cmpDeg').textContent = '—';
+    $('#cmpCard').textContent = 'capteurs en attente';
+    drawCompass(null, null);
+  }
+
+  /* niveau */
+  var tb = (state.beta - state.zBeta), tg = (state.gamma - state.zGamma);
+  var tilt = deg(Math.acos(clamp(Math.cos(rad(tb))*Math.cos(rad(tg)), -1, 1)));
+  $('#lvlDeg').textContent = fmt(tilt,1) + '°';
+  $('#lvlX').textContent = fmt(tb,1) + '°';
+  $('#lvlY').textContent = fmt(tg,1) + '°';
+  drawLevel();
+
+  /* fiche */
+  if(!$('#fiche').classList.contains('on')) $('#fichTxt').textContent = buildFiche(now, s, sd, mp, hd);
+}
+
+function buildFiche(now, s, sd, mp, hd){
+  var L = [];
+  L.push('SEXTANT — relevé du ' + now.toLocaleDateString('fr-FR') + ' à ' + hhmm(now.getTime()));
+  L.push('Position : ' + fmt(state.lat,4) + ', ' + fmt(state.lon,4));
+  L.push('');
+  L.push('Soleil');
+  L.push('  élévation ' + fmt(s.el,1) + '°  ·  azimut ' + fmt(s.az,0) + '°');
+  if(sd && !sd.polar){
+    L.push('  lever ' + hhmm(sd.rise) + '  ·  midi ' + hhmm(sd.noon) + '  ·  coucher ' + hhmm(sd.set));
+    var mlen = Math.round(sd.len/60000);
+    L.push('  durée du jour ' + Math.floor(mlen/60) + ' h ' + pad2(mlen%60));
+    L.push('  azimut du coucher ' + fmt(sd.setAz,0) + '°');
+  } else {
+    L.push('  ' + (sd && sd.polar === 'day' ? 'jour continu' : 'nuit polaire'));
+  }
+  if(s.el > 0.5){
+    var hgt = parseFloat($('#hgt').value) || 1.8;
+    L.push('  ombre d\u2019un objet de ' + fmt(hgt,1) + ' m : ' + fmt(hgt/Math.tan(rad(s.el)),1) + ' m, cap ' + fmt(norm(s.az+180,360),0) + '°');
+  }
+  L.push('');
+  L.push('Lune');
+  L.push('  ' + phaseName(mp.p) + ', ' + fmt(mp.illum*100,0) + ' % éclairée, âge ' + fmt(mp.age,1) + ' j');
+  L.push('');
+  if(hd !== null) L.push('Cap boussole : ' + fmt(hd,0) + '° ' + cardName(hd));
+  var tb = state.beta - state.zBeta, tg = state.gamma - state.zGamma;
+  var tilt = deg(Math.acos(clamp(Math.cos(rad(tb))*Math.cos(rad(tg)), -1, 1)));
+  L.push('Inclinaison : ' + fmt(tilt,1) + '°');
+  L.push('');
+  L.push('— calculs embarqués, hors-ligne');
+  return L.join('\n');
+}
+
+/* ---------------- capteurs ---------------- */
+var absAlpha = null, relAlpha = null;
+
+function onOrient(e){
+  if(typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)){
+    state.heading = norm(e.webkitCompassHeading, 360);
+  } else if(e.alpha !== null && e.alpha !== undefined){
+    if(e.type === 'deviceorientationabsolute') absAlpha = e.alpha;
+    else relAlpha = e.alpha;
+    var a = (absAlpha !== null) ? absAlpha : relAlpha;
+    state.heading = norm(360 - a, 360);
+  }
+  if(e.beta !== null && e.beta !== undefined) state.beta = e.beta;
+  if(e.gamma !== null && e.gamma !== undefined) state.gamma = e.gamma;
+}
+
+var sensorsOn = false;
+function enableSensors(){
+  if(sensorsOn) return;
+  sensorsOn = true;
+  window.addEventListener('deviceorientationabsolute', onOrient, true);
+  window.addEventListener('deviceorientation', onOrient, true);
+  renderAll();
+}
+function askSensors(){
+  if(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+    DeviceOrientationEvent.requestPermission().then(function(r){ if(r === 'granted') enableSensors(); }).catch(function(){});
+  } else {
+    enableSensors();
+  }
+}
+
+/* ---------------- micro ---------------- */
+var mic = null, dbMin = 999, dbMax = 0, dbSum = 0, dbN = 0;
+
+function startMic(){
+  if(mic){ return; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    $('#dbNote').textContent = 'Micro indisponible dans ce contexte.';
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } })
+  .then(function(stream){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    var ctx = new AC();
+    var src = ctx.createMediaStreamSource(stream);
+    var an = ctx.createAnalyser();
+    an.fftSize = 2048;
+    src.connect(an);
+    mic = { ctx:ctx, an:an, buf:new Float32Array(an.fftSize), stream:stream };
+    $('#micBtn').textContent = 'Micro actif';
+    $('#dbNote').textContent = 'Aucun enregistrement, aucun envoi. Valeurs relatives : ajoutez une correction si vous voulez des dB SPL.';
+    loopMic();
+  })
+  .catch(function(err){
+    $('#dbNote').textContent = 'Micro refusé ou bloqué (' + (err && err.name ? err.name : 'erreur') + '). Il faut servir la page en https:// ou depuis localhost.';
+  });
+}
+
+function loopMic(){
+  if(!mic) return;
+  var an = mic.an, buf = mic.buf;
+  an.getFloatTimeDomainData(buf);
+  var sum = 0;
+  for(var i=0;i<buf.length;i++) sum += buf[i]*buf[i];
+  var rms = Math.sqrt(sum/buf.length);
+  var db = 20*Math.log10(rms + 1e-9) + 100;
+  if(!isFinite(db)) db = 0;
+  db = clamp(db, 20, 120);
+  dbMin = Math.min(dbMin, db);
+  dbMax = Math.max(dbMax, db);
+  dbSum += db; dbN++;
+
+  $('#dbVal').textContent = fmt(db,1);
+  $('#dbBar').style.width = clamp((db-20)/100*100, 0, 100) + '%';
+  $('#dbMin').textContent = fmt(dbMin,1);
+  $('#dbMax').textContent = fmt(dbMax,1);
+  $('#dbAvg').textContent = fmt(dbSum/dbN,1);
+
+  requestAnimationFrame(loopMic);
+}
+
+/* ---------------- interaction ---------------- */
+function toast(msg){
+  var t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toast._h);
+  toast._h = setTimeout(function(){ t.classList.remove('on'); }, 1400);
+}
+
+function updateLocLine(){
+  $('#locLine').textContent = fmt(state.lat,4) + ', ' + fmt(state.lon,4);
+  $('#inLat').value = state.lat;
+  $('#inLon').value = state.lon;
+}
+
+Array.prototype.forEach.call(document.querySelectorAll('nav button'), function(b){
+  b.addEventListener('click', function(){
+    Array.prototype.forEach.call(document.querySelectorAll('nav button'), function(x){ x.classList.remove('on'); });
+    b.classList.add('on');
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(s){
+      s.classList.toggle('on', s.getAttribute('data-t') === b.getAttribute('data-t'));
+    });
+    askSensors();
+    renderAll();
+  });
+});
+
+$('#cfgBtn').addEventListener('click', function(){ $('#cfg').classList.toggle('on'); });
+
+$('#applyBtn').addEventListener('click', function(){
+  var la = parseFloat($('#inLat').value), lo = parseFloat($('#inLon').value);
+  if(!isFinite(la) || !isFinite(lo) || la < -90 || la > 90 || lo < -180 || lo > 180){
+    toast('Coordonnées invalides'); return;
+  }
+  state.lat = la; state.lon = lo; state.place = 'manuel';
+  saveLoc(); updateLocLine(); renderAll(); toast('Position mise à jour');
+});
+
+$('#geoBtn').addEventListener('click', function(){
+  if(!navigator.geolocation){ toast('Géolocalisation indisponible'); return; }
+  toast('Recherche du signal…');
+  navigator.geolocation.getCurrentPosition(function(p){
+    state.lat = Math.round(p.coords.latitude*10000)/10000;
+    state.lon = Math.round(p.coords.longitude*10000)/10000;
+    state.place = 'GPS';
+    saveLoc(); updateLocLine(); renderAll(); toast('Position GPS acquise');
+  }, function(e){
+    toast('Refusé ou signal absent');
+  }, { enableHighAccuracy:true, timeout:12000, maximumAge:60000 });
+});
+
+$('#hgt').addEventListener('input', renderAll);
+
+$('#lvlZero').addEventListener('click', function(){
+  state.zBeta = state.beta; state.zGamma = state.gamma;
+  try{ localStorage.setItem('sextant.zero', JSON.stringify({b:state.zBeta, g:state.zGamma})); }catch(e){}
+  renderAll(); toast('Zéro enregistré');
+});
+
+$('#micBtn').addEventListener('click', startMic);
+
+$('#copyBtn').addEventListener('click', function(){
+  var txt = $('#fichTxt').textContent;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ toast('Copié'); }, function(){ toast('Copie impossible'); });
+  } else {
+    toast('Copie impossible');
+  }
+});
+
+$('#shareBtn').addEventListener('click', function(){
+  var txt = $('#fichTxt').textContent;
+  if(navigator.share){
+    navigator.share({ title:'Relevé Sextant', text:txt }).catch(function(){});
+  } else {
+    toast('Partage natif indisponible');
+  }
+});
+
+/* premier contact : active les capteurs */
+document.addEventListener('touchstart', askSensors, { once:true, passive:true });
+document.addEventListener('click', askSensors, { once:true });
+
+/* ---------------- service worker (installation hors-ligne) ---------------- */
+(function(){
+  if(!('serviceWorker' in navigator)) return;
+  var h = location.hostname;
+  var ok = (location.protocol === 'https:') || h === 'localhost' || h === '127.0.0.1';
+  if(!ok) return;
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){ /* silencieux : l'appli marche sans */ });
+  });
+})();
+
+/* ---------------- démarrage ---------------- */
+updateLocLine();
+renderAll();
+setInterval(renderAll, 1000);
+window.addEventListener('resize', renderAll);
+window.addEventListener('orientationchange', function(){ setTimeout(renderAll, 250); });
+
+})();
+</script>
+</body>
+</html>
